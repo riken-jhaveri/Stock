@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Stocks">
+<meta name="theme-color" content="#08080d">
+<title>Stock Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #08080d;
+    --surface: #101018;
+    --surface2: #181822;
+    --border: #1e1e2a;
+    --border2: #2a2a38;
+    --text: #e4e2dd;
+    --text2: #8a8a9a;
+    --text3: #4e4e5e;
+    --green: #34d399;
+    --green-bg: rgba(52,211,153,0.08);
+    --red: #f87171;
+    --red-bg: rgba(248,113,113,0.08);
+    --accent: #a78bfa;
+    --accent2: #818cf8;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: 'Outfit', -apple-system, sans-serif;
+    background: var(--bg); color: var(--text);
+    min-height: 100dvh; overflow-x: hidden;
+    padding-top: var(--safe-top); padding-bottom: var(--safe-bottom);
+  }
+  .app { max-width: 500px; margin: 0 auto; padding: 20px 16px 100px; }
+
+  .setup { padding: 60px 20px; text-align: center; }
+  .setup-icon { font-size: 48px; margin-bottom: 16px; }
+  .setup-title { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+  .setup-desc { font-size: 14px; color: var(--text2); line-height: 1.6; margin-bottom: 24px; }
+  .setup-steps { text-align: left; margin-bottom: 24px; padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+  .setup-step { font-size: 13px; color: var(--text2); margin-bottom: 10px; line-height: 1.5; }
+  .setup-step:last-child { margin-bottom: 0; }
+  .setup-step strong { color: var(--text); }
+  .setup-step a { color: var(--accent); text-decoration: none; }
+
+  .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; }
+  .header-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; letter-spacing: 3px; color: var(--text3);
+    text-transform: uppercase; margin-bottom: 4px;
+  }
+  .header-title {
+    font-size: 26px; font-weight: 700; letter-spacing: -0.5px;
+    background: linear-gradient(135deg, var(--text) 50%, var(--text2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .header-actions { display: flex; gap: 8px; margin-top: 4px; }
+  .icon-btn {
+    background: var(--surface2); border: 1px solid var(--border2);
+    border-radius: 10px; width: 42px; height: 42px; display: flex;
+    align-items: center; justify-content: center; cursor: pointer;
+    color: var(--text2); font-size: 18px; transition: all .2s; flex-shrink: 0;
+  }
+  .icon-btn:active { background: var(--border); }
+  .icon-btn.loading { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .last-updated {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px; color: var(--text3); text-align: center;
+    margin-bottom: 16px; letter-spacing: 1px;
+  }
+
+  .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 24px; }
+  .summary-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .summary-card.wide { grid-column: span 2; display: flex; justify-content: space-between; align-items: center; }
+  .summary-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px; letter-spacing: 2px; color: var(--text3);
+    text-transform: uppercase; margin-bottom: 6px;
+  }
+  .summary-value { font-size: 20px; font-weight: 600; letter-spacing: -0.5px; }
+  .summary-card.wide .left .summary-label { margin-bottom: 4px; }
+
+  .holdings-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .holdings-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; letter-spacing: 2px; color: var(--text3); text-transform: uppercase;
+  }
+  .add-btn {
+    background: var(--surface2); border: 1px solid var(--border2);
+    border-radius: 8px; color: var(--text); font-family: 'Outfit', sans-serif;
+    font-size: 13px; padding: 8px 16px; cursor: pointer;
+    display: flex; align-items: center; gap: 6px; transition: background .2s;
+  }
+  .add-btn:active { background: var(--border); }
+  .add-btn span { font-size: 17px; line-height: 1; }
+
+  .stock-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px; margin-bottom: 10px;
+    position: relative; overflow: hidden; transition: transform .15s;
+    animation: slideUp .35s ease both;
+  }
+  .stock-card:active { transform: scale(0.98); }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  .stock-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+  .stock-ticker { font-size: 18px; font-weight: 700; letter-spacing: 1px; }
+  .stock-qty { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .stock-pnl-badge {
+    font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 500;
+    padding: 6px 12px; border-radius: 8px;
+  }
+  .stock-pnl-badge.up { color: var(--green); background: var(--green-bg); }
+  .stock-pnl-badge.down { color: var(--red); background: var(--red-bg); }
+
+  .stock-row { display: flex; justify-content: space-between; gap: 8px; }
+  .stock-cell { flex: 1; }
+  .stock-cell-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px; letter-spacing: 1.5px; color: var(--text3);
+    text-transform: uppercase; margin-bottom: 4px;
+  }
+  .stock-cell-value { font-size: 14px; font-weight: 500; }
+  .stock-cell-value.pnl-up { color: var(--green); }
+  .stock-cell-value.pnl-down { color: var(--red); }
+
+  .stock-day-change {
+    display: flex; gap: 8px; margin-top: 10px; padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  .stock-actions {
+    display: flex; gap: 8px; margin-top: 12px; padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .stock-actions button {
+    flex: 1; padding: 8px; border-radius: 8px; border: none;
+    font-family: 'Outfit', sans-serif; font-size: 12px; font-weight: 500; cursor: pointer;
+  }
+  .btn-edit { background: var(--surface2); color: var(--text2); border: 1px solid var(--border2) !important; }
+  .btn-delete { background: var(--red-bg); color: var(--red); }
+  .btn-edit:active, .btn-delete:active { opacity: 0.7; }
+
+  .empty { text-align: center; padding: 48px 20px; color: var(--text3); font-size: 14px; }
+  .empty-icon { font-size: 36px; margin-bottom: 12px; opacity: 0.5; }
+
+  .status-bar {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px; margin-bottom: 16px;
+    font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text2); text-align: center;
+  }
+  .status-bar.error { color: var(--red); background: var(--red-bg); border-color: rgba(248,113,113,0.15); }
+  .status-bar.success { color: var(--green); }
+
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 1000;
+    background: rgba(0,0,0,0.75); backdrop-filter: blur(6px);
+    display: flex; align-items: flex-end; justify-content: center;
+    animation: fadeIn .2s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; } }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: 20px 20px 0 0; width: 100%; max-width: 500px;
+    padding: 28px 20px calc(20px + var(--safe-bottom));
+    animation: slideModal .3s ease;
+  }
+  @keyframes slideModal { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .modal-handle { width: 36px; height: 4px; border-radius: 2px; background: var(--border2); margin: 0 auto 20px; }
+  .modal-title { font-size: 18px; font-weight: 600; margin-bottom: 20px; }
+
+  .field { margin-bottom: 16px; }
+  .field-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; letter-spacing: 2px; color: var(--text3);
+    text-transform: uppercase; margin-bottom: 6px; display: block;
+  }
+  .field-hint { font-family: 'DM Mono', monospace; font-size: 9px; color: var(--text3); margin-top: 4px; }
+  .field-hint a { color: var(--accent); text-decoration: none; }
+  .field-input {
+    width: 100%; background: var(--bg); border: 1px solid var(--border2);
+    border-radius: 10px; padding: 12px 16px; color: var(--text);
+    font-family: 'Outfit', sans-serif; font-size: 16px;
+    outline: none; transition: border-color .2s; -webkit-appearance: none;
+  }
+  .field-input:focus { border-color: var(--accent); }
+  .field-input::placeholder { color: var(--text3); }
+
+  .modal-buttons { display: flex; gap: 10px; margin-top: 24px; }
+  .modal-buttons button {
+    flex: 1; padding: 14px; border-radius: 12px; border: none;
+    font-family: 'Outfit', sans-serif; font-size: 15px; font-weight: 600; cursor: pointer;
+  }
+  .btn-cancel { background: var(--surface2); color: var(--text2); }
+  .btn-save { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #08080d; }
+  .btn-cancel:active, .btn-save:active { opacity: 0.8; }
+
+  .pulse { animation: pulse 1.5s ease infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const STORAGE = "stock_portfolio_finnhub_v1";
+const API_KEY_STORAGE = "finnhub_api_key";
+const FINNHUB = "https://finnhub.io/api/v1";
+
+let holdings = [];
+let apiKey = "";
+let lastUpdated = null;
+let isRefreshing = false;
+let statusMsg = "";
+let statusType = "";
+let expandedId = null;
+
+function load() {
+  apiKey = localStorage.getItem(API_KEY_STORAGE) || "";
+  try {
+    const d = JSON.parse(localStorage.getItem(STORAGE));
+    holdings = d.holdings || [];
+    lastUpdated = d.lastUpdated || null;
+  } catch { holdings = []; }
+}
+
+function save() { localStorage.setItem(STORAGE, JSON.stringify({ holdings, lastUpdated })); }
+function saveKey(k) { apiKey = k.trim(); localStorage.setItem(API_KEY_STORAGE, apiKey); }
+function fmt(v) { return v.toLocaleString("en-US", { style: "currency", currency: "USD" }); }
+function fmtPct(v) { return (v >= 0 ? "+" : "") + v.toFixed(2) + "%"; }
+
+function calc(h) {
+  const price = h.livePrice ?? h.buyPrice;
+  const inv = h.qty * h.buyPrice;
+  const cur = h.qty * price;
+  const pnl = cur - inv;
+  const pct = inv ? (pnl / inv) * 100 : 0;
+  return { inv, cur, pnl, pct, price };
+}
+
+function totals() {
+  return holdings.reduce((a, h) => {
+    const c = calc(h); a.inv += c.inv; a.cur += c.cur; a.pnl += c.pnl; return a;
+  }, { inv: 0, cur: 0, pnl: 0 });
+}
+
+async function fetchQuote(ticker) {
+  try {
+    const r = await fetch(FINNHUB + "/quote?symbol=" + encodeURIComponent(ticker) + "&token=" + apiKey);
+    if (!r.ok) throw 0;
+    const d = await r.json();
+    if (!d.c || d.c === 0) return null;
+    return { price: d.c, prevClose: d.pc, dayChange: d.d, dayChangePct: d.dp };
+  } catch { return null; }
+}
+
+async function fetchName(ticker) {
+  try {
+    const r = await fetch(FINNHUB + "/stock/profile2?symbol=" + encodeURIComponent(ticker) + "&token=" + apiKey);
+    if (!r.ok) return null;
+    const d = await r.json();
+    return d.name || null;
+  } catch { return null; }
+}
+
+async function refreshPrices() {
+  if (isRefreshing || !holdings.length || !apiKey) return;
+  isRefreshing = true;
+  statusMsg = "Fetching live prices..."; statusType = "";
+  render();
+
+  let ok = 0, fail = 0;
+  for (const h of holdings) {
+    const q = await fetchQuote(h.ticker);
+    if (q) {
+      h.livePrice = q.price; h.prevClose = q.prevClose;
+      h.dayChange = q.dayChange; h.dayChangePct = q.dayChangePct;
+      ok++;
+    } else { fail++; }
+    if (!h.companyName) { const n = await fetchName(h.ticker); if (n) h.companyName = n; }
+    await new Promise(r => setTimeout(r, 250));
+  }
+
+  lastUpdated = new Date().toISOString();
+  isRefreshing = false;
+
+  if (fail === 0) { statusMsg = "Updated " + ok + " stock" + (ok > 1 ? "s" : "") + " ✓"; statusType = "success"; }
+  else if (ok > 0) { statusMsg = "Updated " + ok + ", failed " + fail; statusType = "error"; }
+  else { statusMsg = "Failed to fetch. Check your API key."; statusType = "error"; }
+
+  save(); render();
+  setTimeout(() => { statusMsg = ""; render(); }, 4000);
+}
+
+function timeAgo(iso) {
+  if (!iso) return "";
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + "m ago";
+  if (s < 86400) return Math.floor(s / 3600) + "h ago";
+  return Math.floor(s / 86400) + "d ago";
+}
+
+function renderSetup() {
+  $("#app").innerHTML = '<div class="setup">' +
+    '<div class="setup-icon">📈</div>' +
+    '<div class="setup-title">Stock Tracker</div>' +
+    '<div class="setup-desc">To show live stock prices, you need a free API key from Finnhub (takes 30 seconds).</div>' +
+    '<div class="setup-steps">' +
+      '<div class="setup-step"><strong>1.</strong> Go to <a href="https://finnhub.io/register" target="_blank">finnhub.io/register</a></div>' +
+      '<div class="setup-step"><strong>2.</strong> Sign up for a free account</div>' +
+      '<div class="setup-step"><strong>3.</strong> Copy your API key from the dashboard</div>' +
+      '<div class="setup-step"><strong>4.</strong> Paste it below and tap "Get Started"</div>' +
+    '</div>' +
+    '<div class="field">' +
+      '<input class="field-input" id="api-key-input" placeholder="Paste your Finnhub API key" autocomplete="off" autocorrect="off" spellcheck="false">' +
+    '</div>' +
+    '<div class="modal-buttons"><button class="btn-save" onclick="submitKey()" style="flex:1">Get Started</button></div>' +
+  '</div>';
+}
+
+function submitKey() {
+  const k = document.getElementById("api-key-input").value.trim();
+  if (!k) return;
+  saveKey(k); render();
+  if (holdings.length) setTimeout(refreshPrices, 300);
+}
+
+function render() {
+  if (!apiKey) { renderSetup(); return; }
+  const t = totals();
+  const tPct = t.inv ? (t.pnl / t.inv) * 100 : 0;
+
+  let h = '<div class="header"><div><div class="header-label">Portfolio</div><div class="header-title">Stock Tracker</div></div>' +
+    '<div class="header-actions">' +
+      '<button class="icon-btn' + (isRefreshing ? " loading" : "") + '" onclick="refreshPrices()">↻</button>' +
+      '<button class="icon-btn" onclick="showSettings()" style="font-size:15px">⚙</button>' +
+    '</div></div>';
+
+  if (statusMsg) h += '<div class="status-bar ' + statusType + '">' + statusMsg + '</div>';
+  else if (lastUpdated) h += '<div class="last-updated">Prices updated ' + timeAgo(lastUpdated) + '</div>';
+
+  h += '<div class="summary">' +
+    '<div class="summary-card"><div class="summary-label">Invested</div><div class="summary-value">' + fmt(t.inv) + '</div></div>' +
+    '<div class="summary-card"><div class="summary-label">Current</div><div class="summary-value" style="color:var(--accent)">' + fmt(t.cur) + '</div></div>' +
+    '<div class="summary-card wide"><div class="left"><div class="summary-label">Total P&L</div><div class="summary-value ' + (t.pnl >= 0 ? "pnl-up" : "pnl-down") + '">' + fmt(t.pnl) + '</div></div>' +
+    '<div class="stock-pnl-badge ' + (t.pnl >= 0 ? "up" : "down") + '">' + fmtPct(tPct) + '</div></div></div>' +
+    '<div class="holdings-header"><div class="holdings-title">Holdings (' + holdings.length + ')</div>' +
+    '<button class="add-btn" onclick="openModal()"><span>+</span> Add</button></div>';
+
+  if (!holdings.length) h += '<div class="empty"><div class="empty-icon">📊</div>No holdings yet.<br>Tap "Add" to get started.</div>';
+
+  holdings.forEach((s, i) => {
+    const c = calc(s);
+    const up = c.pnl >= 0;
+    const exp = expandedId === s.id;
+    const hasDay = s.dayChange != null;
+    const dUp = (s.dayChange || 0) >= 0;
+
+    h += '<div class="stock-card" style="animation-delay:' + (i * 0.05) + 's" onclick="toggleExp(' + s.id + ')">' +
+      '<div class="stock-top"><div><div class="stock-ticker">' + s.ticker + '</div>' +
+      '<div class="stock-qty">' + s.qty + ' shares' + (s.companyName ? " · " + s.companyName : "") + '</div></div>' +
+      '<div class="stock-pnl-badge ' + (up ? "up" : "down") + '">' + fmtPct(c.pct) + '</div></div>' +
+      '<div class="stock-row">' +
+        '<div class="stock-cell"><div class="stock-cell-label">Avg Cost</div><div class="stock-cell-value">' + fmt(s.buyPrice) + '</div></div>' +
+        '<div class="stock-cell"><div class="stock-cell-label">Live Price</div><div class="stock-cell-value' + (isRefreshing ? " pulse" : "") + '">' + fmt(c.price) + '</div></div>' +
+        '<div class="stock-cell" style="text-align:right"><div class="stock-cell-label">P&L</div><div class="stock-cell-value ' + (up ? "pnl-up" : "pnl-down") + '">' + fmt(c.pnl) + '</div></div>' +
+      '</div>';
+
+    if (hasDay) {
+      h += '<div class="stock-day-change">' +
+        '<div class="stock-cell"><div class="stock-cell-label">Day Change</div><div class="stock-cell-value ' + (dUp ? "pnl-up" : "pnl-down") + '">' + (s.dayChange >= 0 ? "+" : "") + s.dayChange.toFixed(2) + '</div></div>' +
+        '<div class="stock-cell" style="text-align:right"><div class="stock-cell-label">Day %</div><div class="stock-cell-value ' + (dUp ? "pnl-up" : "pnl-down") + '">' + fmtPct(s.dayChangePct) + '</div></div></div>';
+    }
+
+    if (exp) {
+      h += '<div class="stock-actions" onclick="event.stopPropagation()">' +
+        '<button class="btn-edit" onclick="openModal(' + s.id + ')">Edit</button>' +
+        '<button class="btn-delete" onclick="delH(' + s.id + ')">Delete</button></div>';
+    }
+    h += '</div>';
+  });
+
+  $("#app").innerHTML = h;
+}
+
+function toggleExp(id) { expandedId = expandedId === id ? null : id; render(); }
+function delH(id) { holdings = holdings.filter(h => h.id !== id); expandedId = null; save(); render(); }
+
+function openModal(editId) {
+  const s = editId ? holdings.find(x => x.id === editId) : null;
+  const o = document.createElement("div");
+  o.className = "modal-overlay";
+  o.onclick = (e) => { if (e.target === o) o.remove(); };
+  o.innerHTML = '<div class="modal"><div class="modal-handle"></div>' +
+    '<div class="modal-title">' + (s ? "Edit" : "Add") + ' Stock</div>' +
+    '<div class="field"><label class="field-label">Ticker Symbol</label>' +
+    '<input class="field-input" id="f-ticker" placeholder="e.g. AAPL, MSFT, GOOGL" value="' + (s ? s.ticker : "") + '" autocapitalize="characters">' +
+    '<div class="field-hint">US stock ticker (e.g. AAPL for Apple)</div></div>' +
+    '<div class="field"><label class="field-label">Quantity</label>' +
+    '<input class="field-input" id="f-qty" type="number" inputmode="decimal" placeholder="e.g. 10" value="' + (s ? s.qty : "") + '"></div>' +
+    '<div class="field"><label class="field-label">Average Buy Price ($)</label>' +
+    '<input class="field-input" id="f-buy" type="number" inputmode="decimal" step="any" placeholder="Your cost per share" value="' + (s ? s.buyPrice : "") + '"></div>' +
+    '<div class="modal-buttons"><button class="btn-cancel" onclick="this.closest(\'.modal-overlay\').remove()">Cancel</button>' +
+    '<button class="btn-save" id="save-btn">Save</button></div></div>';
+  document.body.appendChild(o);
+  setTimeout(() => o.querySelector("#f-ticker").focus(), 100);
+
+  o.querySelector("#save-btn").onclick = () => {
+    const ticker = o.querySelector("#f-ticker").value.trim().toUpperCase();
+    const qty = parseFloat(o.querySelector("#f-qty").value);
+    const buyPrice = parseFloat(o.querySelector("#f-buy").value);
+    if (!ticker || isNaN(qty) || isNaN(buyPrice) || qty <= 0 || buyPrice <= 0) return;
+    if (s) Object.assign(s, { ticker, qty, buyPrice });
+    else holdings.push({ id: Date.now(), ticker, qty, buyPrice });
+    save(); render(); o.remove(); refreshPrices();
+  };
+}
+
+function showSettings() {
+  const o = document.createElement("div");
+  o.className = "modal-overlay";
+  o.onclick = (e) => { if (e.target === o) o.remove(); };
+  o.innerHTML = '<div class="modal"><div class="modal-handle"></div>' +
+    '<div class="modal-title">Settings</div>' +
+    '<div class="field"><label class="field-label">Finnhub API Key</label>' +
+    '<input class="field-input" id="s-key" value="' + apiKey + '" autocomplete="off" autocorrect="off" spellcheck="false">' +
+    '<div class="field-hint">Free key from <a href="https://finnhub.io/register" target="_blank">finnhub.io</a></div></div>' +
+    '<div class="modal-buttons">' +
+    '<button class="btn-cancel" onclick="this.closest(\'.modal-overlay\').remove()">Cancel</button>' +
+    '<button class="btn-delete" onclick="resetAll(this)" style="flex:0.8">Reset All</button>' +
+    '<button class="btn-save" id="s-save">Save</button></div></div>';
+  document.body.appendChild(o);
+  o.querySelector("#s-save").onclick = () => {
+    const k = o.querySelector("#s-key").value.trim();
+    if (k) saveKey(k);
+    o.remove(); render();
+  };
+}
+
+function resetAll(btn) {
+  if (!btn.dataset.c) { btn.textContent = "Confirm?"; btn.dataset.c = "1"; return; }
+  localStorage.removeItem(STORAGE);
+  localStorage.removeItem(API_KEY_STORAGE);
+  holdings = []; apiKey = ""; lastUpdated = null;
+  document.querySelector(".modal-overlay")?.remove();
+  render();
+}
+
+load(); render();
+if (apiKey && holdings.length) setTimeout(refreshPrices, 500);
+</script>
+</body>
+</html>
